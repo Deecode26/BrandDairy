@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>BrandRadar</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;}
+
+    body {
+      font-family:'Inter',sans-serif;
+      background:#080b14;
+      color:#fff;
+      min-height:100vh;
+      overflow-x:hidden;
+    }
+
+    .blob1,.blob2{
+      position:fixed;pointer-events:none;z-index:0;border-radius:50%;filter:blur(80px);
+    }
+    .blob1{
+      top:-150px;left:-150px;width:500px;height:500px;
+      background:radial-gradient(circle,rgba(99,102,241,0.18),transparent 70%);
+      animation:float1 8s ease-in-out infinite;
+    }
+    .blob2{
+      bottom:-150px;right:-150px;width:500px;height:500px;
+      background:radial-gradient(circle,rgba(168,85,247,0.14),transparent 70%);
+      animation:float2 10s ease-in-out infinite;
+    }
+
+    @keyframes float1{0%,100%{transform:translate(0,0)}50%{transform:translate(30px,20px)}}
+    @keyframes float2{0%,100%{transform:translate(0,0)}50%{transform:translate(-20px,-30px)}}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    @keyframes countUp{from{opacity:0}to{opacity:1}}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}
+
+    .page{
+      position:relative;z-index:1;
+      max-width:920px;margin:0 auto;padding:60px 24px 100px;
+    }
+
+    /* Header */
+    .header{text-align:center;margin-bottom:52px;animation:fadeUp 0.7s ease both;}
+
+    .badge{
+      display:inline-flex;align-items:center;gap:6px;
+      background:rgba(99,102,241,0.12);
+      border:1px solid rgba(99,102,241,0.25);
+      color:#a5b4fc;font-size:0.72rem;font-weight:600;
+      padding:6px 14px;border-radius:100px;
+      margin-bottom:24px;letter-spacing:0.8px;text-transform:uppercase;
+    }
+    .badge-dot{
+      width:6px;height:6px;background:#6366f1;
+      border-radius:50%;animation:pulse 2s infinite;
+    }
+
+    h1{
+      font-size:3.2rem;font-weight:700;line-height:1.1;margin-bottom:16px;
+      background:linear-gradient(135deg,#fff 0%,#a5b4fc 100%);
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+    }
+
+    .subtitle{
+      color:#64748b;font-size:1rem;max-width:440px;
+      margin:0 auto;line-height:1.7;
+    }
+
+    /* Search */
+    .search-wrap{
+      margin-bottom:48px;
+      background:rgba(255,255,255,0.03);
+      border:1px solid rgba(255,255,255,0.08);
+      border-radius:20px;padding:8px 8px 8px 24px;
+      display:flex;align-items:center;gap:12px;
+      backdrop-filter:blur(12px);
+      transition:border-color 0.3s,box-shadow 0.3s;
+      animation:fadeUp 0.7s 0.1s ease both;
+    }
+    .search-wrap:focus-within{
+      border-color:rgba(99,102,241,0.5);
+      box-shadow:0 0 0 4px rgba(99,102,241,0.08);
+    }
+
+    input{
+      flex:1;background:transparent;border:none;outline:none;
+      color:#fff;font-size:1rem;font-family:'Inter',sans-serif;
+    }
+    input::placeholder{color:#3d4a60;}
+
+    button{
+      background:linear-gradient(135deg,#6366f1,#8b5cf6);
+      color:#fff;border:none;padding:14px 28px;
+      border-radius:14px;font-size:0.95rem;font-weight:600;
+      cursor:pointer;font-family:'Inter',sans-serif;
+      white-space:nowrap;
+      transition:opacity 0.2s,transform 0.15s,box-shadow 0.2s;
+      box-shadow:0 4px 20px rgba(99,102,241,0.3);
+    }
+    button:hover{opacity:0.92;transform:translateY(-2px);box-shadow:0 8px 28px rgba(99,102,241,0.4);}
+    button:active{transform:translateY(0);}
+    button:disabled{opacity:0.35;cursor:not-allowed;transform:none;box-shadow:none;}
+
+    /* Loading */
+    .loading{display:none;text-align:center;padding:70px 0;}
+    .spinner{
+      width:44px;height:44px;
+      border:3px solid rgba(99,102,241,0.15);
+      border-top-color:#6366f1;
+      border-radius:50%;
+      animation:spin 0.75s linear infinite;
+      margin:0 auto 20px;
+    }
+    .loading p{color:#3d4a60;font-size:0.9rem;}
+    .loading-steps{
+      display:flex;flex-direction:column;gap:8px;
+      margin-top:20px;max-width:280px;margin-left:auto;margin-right:auto;
+    }
+    .step{
+      display:flex;align-items:center;gap:10px;
+      color:#3d4a60;font-size:0.82rem;
+      transition:color 0.4s;
+    }
+    .step.active{color:#a5b4fc;}
+    .step-dot{
+      width:8px;height:8px;border-radius:50%;
+      background:#1e2535;flex-shrink:0;
+      transition:background 0.4s;
+    }
+    .step.active .step-dot{background:#6366f1;animation:pulse 1s infinite;}
+
+    /* Error */
+    .error{
+      display:none;
+      background:rgba(239,68,68,0.06);
+      border:1px solid rgba(239,68,68,0.18);
+      color:#fca5a5;padding:20px 24px;
+      border-radius:16px;margin-bottom:24px;
+      animation:fadeUp 0.4s ease both;
+    }
+
+    /* Results */
+    .results{display:none;}
+
+    .results-header{
+      display:flex;align-items:center;
+      justify-content:space-between;margin-bottom:28px;
+      animation:fadeUp 0.5s ease both;
+    }
+    .results-title{font-size:1.1rem;font-weight:600;color:#e2e8f0;}
+    .results-title span{color:#818cf8;}
+    .live-tag{
+      display:flex;align-items:center;gap:6px;
+      background:rgba(99,102,241,0.1);
+      border:1px solid rgba(99,102,241,0.2);
+      color:#818cf8;font-size:0.72rem;font-weight:600;
+      padding:5px 12px;border-radius:100px;letter-spacing:0.5px;
+    }
+    .live-dot{
+      width:6px;height:6px;background:#22c55e;
+      border-radius:50%;animation:pulse 1.5s infinite;
+    }
+
+    /* Sentiment cards */
+    .sentiment-row{
+      display:grid;grid-template-columns:repeat(3,1fr);
+      gap:16px;margin-bottom:20px;
+    }
+
+    .s-card{
+      background:rgba(255,255,255,0.03);
+      border:1px solid rgba(255,255,255,0.07);
+      border-radius:20px;padding:28px 20px;
+      text-align:center;backdrop-filter:blur(10px);
+      position:relative;overflow:hidden;
+      transition:transform 0.3s,border-color 0.3s;
+      animation:fadeUp 0.5s ease both;
+    }
+    .s-card:hover{transform:translateY(-4px);}
+    .s-card::before{
+      content:'';position:absolute;
+      top:0;left:0;right:0;height:2px;
+    }
+    .s-card.positive::before{background:linear-gradient(90deg,#22c55e,#86efac);}
+    .s-card.negative::before{background:linear-gradient(90deg,#ef4444,#fca5a5);}
+    .s-card.neutral::before{background:linear-gradient(90deg,#f59e0b,#fcd34d);}
+
+    .s-card .num{
+      font-size:2.8rem;font-weight:700;
+      margin-bottom:6px;line-height:1;
+      transition:all 0.3s;
+    }
+    .s-card.positive .num{color:#22c55e;}
+    .s-card.negative .num{color:#ef4444;}
+    .s-card.neutral .num{color:#f59e0b;}
+
+    .s-card .lbl{
+      color:#475569;font-size:0.75rem;font-weight:600;
+      text-transform:uppercase;letter-spacing:1px;
+    }
+
+    /* Progress bar inside sentiment */
+    .progress-bar{
+      height:3px;background:rgba(255,255,255,0.06);
+      border-radius:100px;margin-top:14px;overflow:hidden;
+    }
+    .progress-fill{
+      height:100%;border-radius:100px;width:0%;
+      transition:width 1.2s cubic-bezier(0.4,0,0.2,1);
+    }
+    .positive .progress-fill{background:linear-gradient(90deg,#22c55e,#86efac);}
+    .negative .progress-fill{background:linear-gradient(90deg,#ef4444,#fca5a5);}
+    .neutral .progress-fill{background:linear-gradient(90deg,#f59e0b,#fcd34d);}
+
+    /* Chart card */
+    .chart-card{
+      background:rgba(255,255,255,0.03);
+      border:1px solid rgba(255,255,255,0.07);
+      border-radius:20px;padding:28px;
+      margin-bottom:20px;backdrop-filter:blur(10px);
+      animation:fadeUp 0.5s 0.1s ease both;
+    }
+
+    .card-label{
+      font-size:0.72rem;font-weight:600;
+      text-transform:uppercase;letter-spacing:1.2px;
+      color:#475569;margin-bottom:20px;
+      display:flex;align-items:center;gap:8px;
+    }
+    .card-label::after{
+      content:'';flex:1;height:1px;
+      background:rgba(255,255,255,0.05);
+    }
+
+    .chart-wrap{
+      display:grid;grid-template-columns:1fr 1fr;
+      gap:24px;align-items:center;
+    }
+
+    .donut-wrap{
+      position:relative;max-width:200px;margin:0 auto;
+    }
+    .donut-center{
+      position:absolute;top:50%;left:50%;
+      transform:translate(-50%,-50%);
+      text-align:center;pointer-events:none;
+    }
+    .donut-center .big{font-size:1.8rem;font-weight:700;color:#fff;}
+    .donut-center .small{font-size:0.72rem;color:#475569;text-transform:uppercase;letter-spacing:0.5px;}
+
+    .legend{display:flex;flex-direction:column;gap:14px;}
+    .legend-item{display:flex;align-items:center;gap:12px;}
+    .legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+    .legend-info{flex:1;}
+    .legend-name{font-size:0.85rem;color:#94a3b8;margin-bottom:2px;}
+    .legend-val{font-size:1.1rem;font-weight:700;}
+
+    /* Summary */
+    .summary-card{
+      background:rgba(255,255,255,0.03);
+      border:1px solid rgba(255,255,255,0.07);
+      border-radius:20px;padding:28px;
+      margin-bottom:20px;backdrop-filter:blur(10px);
+      animation:fadeUp 0.5s 0.15s ease both;
+    }
+    .summary-text{
+      color:#94a3b8;line-height:1.8;font-size:0.95rem;
+    }
+
+    /* Bar chart card */
+    .bar-card{
+      background:rgba(255,255,255,0.03);
+      border:1px solid rgba(255,255,255,0.07);
+      border-radius:20px;padding:28px;
+      margin-bottom:20px;backdrop-filter:blur(10px);
+      animation:fadeUp 0.5s 0.2s ease both;
+    }
+
+    /* Two col */
+    .two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+
+    .list-card{
+      background:rgba(255,255,255,0.03);
+      border:1px solid rgba(255,255,255,0.07);
+      border-radius:20px;padding:28px;
+      backdrop-filter:blur(10px);
+      animation:fadeUp 0.5s 0.25s ease both;
+    }
+
+    .list-card ul{list-style:none;display:flex;flex-direction:column;gap:10px;}
+
+    .list-card ul li{
+      background:rgba(255,255,255,0.02);
+      border:1px solid rgba(255,255,255,0.05);
+      border-radius:10px;padding:12px 16px;
+      font-size:0.875rem;color:#94a3b8;line-height:1.5;
+      display:flex;align-items:flex-start;gap:10px;
+      transition:border-color 0.2s,background 0.2s;
+      animation:fadeUp 0.4s ease both;
+    }
+    .list-card ul li:hover{
+      background:rgba(255,255,255,0.04);
+      border-color:rgba(255,255,255,0.1);
+    }
+    .list-card ul li::before{
+      content:'';width:6px;height:6px;
+      border-radius:50%;flex-shrink:0;margin-top:5px;
+    }
+    .complaints-card ul li::before{background:#ef4444;}
+    .features-card ul li::before{background:#22c55e;}
+  </style>
+</head>
+<body>
+<div class="blob1"></div>
+<div class="blob2"></div>
+
+<div class="page">
+  <div class="header">
+    <div class="badge"><span class="badge-dot"></span> AI Powered Brand Intelligence</div>
+    <h1>Know What the World<br/>Thinks About Any Brand</h1>
+    <p class="subtitle">Real-time sentiment analysis, complaints, and feature requests powered by AI.</p>
+  </div>
+
+  <div class="search-wrap">
+    <span style="color:#3d4a60;font-size:1.1rem;">🔍</span>
+    <input type="text" id="brandInput" placeholder="Try Notion, Figma, Slack, Zomato..."/>
+    <button id="analyzeBtn">Analyze Brand</button>
+  </div>
+
+  <div class="error" id="error"></div>
+
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <p>Analyzing brand mentions across the web...</p>
+    <div class="loading-steps">
+      <div class="step active" id="step1"><div class="step-dot"></div>Collecting Hacker News data</div>
+      <div class="step" id="step2"><div class="step-dot"></div>Fetching news articles</div>
+      <div class="step" id="step3"><div class="step-dot"></div>Running AI analysis</div>
+      <div class="step" id="step4"><div class="step-dot"></div>Generating report</div>
+    </div>
+  </div>
+
+  <div class="results" id="results">
+    <div class="results-header">
+      <div class="results-title">Results for <span id="brandTitle"></span></div>
+      <div class="live-tag"><div class="live-dot"></div> Live Analysis</div>
+    </div>
+
+    <!-- Sentiment numbers -->
+    <div class="sentiment-row">
+      <div class="s-card positive" style="animation-delay:0.05s">
+        <div class="num" id="positive">0%</div>
+        <div class="lbl">Positive</div>
+        <div class="progress-bar"><div class="progress-fill" id="pos-bar"></div></div>
+      </div>
+      <div class="s-card negative" style="animation-delay:0.1s">
+        <div class="num" id="negative">0%</div>
+        <div class="lbl">Negative</div>
+        <div class="progress-bar"><div class="progress-fill" id="neg-bar"></div></div>
+      </div>
+      <div class="s-card neutral" style="animation-delay:0.15s">
+        <div class="num" id="neutral">0%</div>
+        <div class="lbl">Neutral</div>
+        <div class="progress-bar"><div class="progress-fill" id="neu-bar"></div></div>
+      </div>
+    </div>
+
+    <!-- Donut chart -->
+    <div class="chart-card">
+      <div class="card-label">📊 Sentiment Breakdown</div>
+      <div class="chart-wrap">
+        <div class="donut-wrap">
+          <canvas id="donutChart" width="200" height="200"></canvas>
+          <div class="donut-center">
+            <div class="big" id="donut-main">–</div>
+            <div class="small">dominant</div>
+          </div>
+        </div>
+        <div class="legend">
+          <div class="legend-item">
+            <div class="legend-dot" style="background:#22c55e"></div>
+            <div class="legend-info">
+              <div class="legend-name">Positive</div>
+              <div class="legend-val" style="color:#22c55e" id="leg-pos">–</div>
+            </div>
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background:#ef4444"></div>
+            <div class="legend-info">
+              <div class="legend-name">Negative</div>
+              <div class="legend-val" style="color:#ef4444" id="leg-neg">–</div>
+            </div>
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background:#f59e0b"></div>
+            <div class="legend-info">
+              <div class="legend-name">Neutral</div>
+              <div class="legend-val" style="color:#f59e0b" id="leg-neu">–</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary -->
+    <div class="summary-card">
+      <div class="card-label">📋 Summary</div>
+      <p class="summary-text" id="summary"></p>
+    </div>
+
+    <!-- Bar chart -->
+    <div class="bar-card">
+      <div class="card-label">📈 Complaints vs Feature Requests</div>
+      <canvas id="barChart" height="100"></canvas>
+    </div>
+
+    <!-- Lists -->
+    <div class="two-col">
+      <div class="list-card complaints-card">
+        <div class="card-label">⚠️ Top Complaints</div>
+        <ul id="complaints"></ul>
+      </div>
+      <div class="list-card features-card">
+        <div class="card-label">💡 Feature Requests</div>
+        <ul id="featureRequests"></ul>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  let donutInstance = null;
+  let barInstance = null;
+
+  document.getElementById("analyzeBtn").addEventListener("click", analyze);
+  document.getElementById("brandInput").addEventListener("keypress", function(e){
+    if(e.key==="Enter") analyze();
+  });
+
+  // Animate loading steps
+  function animateSteps() {
+    const steps = ["step1","step2","step3","step4"];
+    let i = 0;
+    steps.forEach(s => {
+      document.getElementById(s).classList.remove("active");
+    });
+    document.getElementById("step1").classList.add("active");
+    const iv = setInterval(() => {
+      i++;
+      if(i < steps.length) {
+        document.getElementById(steps[i-1]).classList.remove("active");
+        document.getElementById(steps[i]).classList.add("active");
+      } else {
+        clearInterval(iv);
+      }
+    }, 6000);
+    return iv;
+  }
+
+  // Animated counter
+  function animateCounter(el, target, suffix) {
+    let start = 0;
+    const duration = 1200;
+    const step = 16;
+    const increment = target / (duration / step);
+    const iv = setInterval(() => {
+      start += increment;
+      if(start >= target) {
+        start = target;
+        clearInterval(iv);
+      }
+      el.textContent = Math.round(start) + suffix;
+    }, step);
+  }
+
+  async function analyze() {
+    const brand = document.getElementById("brandInput").value.trim();
+    if(!brand){ showError("Please enter a brand name."); return; }
+
+    const btn = document.getElementById("analyzeBtn");
+    btn.disabled = true;
+    btn.textContent = "Analyzing...";
+
+    document.getElementById("error").style.display = "none";
+    document.getElementById("results").style.display = "none";
+    document.getElementById("loading").style.display = "block";
+
+    const stepInterval = animateSteps();
+
+    try {
+      const response = await fetch("http://localhost:3000/analyze", {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({brand})
+      });
+      const data = await response.json();
+      if(!response.ok) throw new Error(data.error || "Something went wrong");
+      clearInterval(stepInterval);
+      displayResults(brand, data.analysis);
+    } catch(err) {
+      clearInterval(stepInterval);
+      showError(err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Analyze Brand";
+      document.getElementById("loading").style.display = "none";
+    }
+  }
+
+  function displayResults(brand, a) {
+    document.getElementById("brandTitle").textContent = brand;
+
+    // Animate counters
+    setTimeout(() => {
+      animateCounter(document.getElementById("positive"), a.sentiment.positive, "%");
+      animateCounter(document.getElementById("negative"), a.sentiment.negative, "%");
+      animateCounter(document.getElementById("neutral"),  a.sentiment.neutral,  "%");
+    }, 200);
+
+    // Progress bars
+    setTimeout(() => {
+      document.getElementById("pos-bar").style.width = a.sentiment.positive + "%";
+      document.getElementById("neg-bar").style.width = a.sentiment.negative + "%";
+      document.getElementById("neu-bar").style.width = a.sentiment.neutral  + "%";
+    }, 300);
+
+    // Summary
+    document.getElementById("summary").textContent = a.summary;
+
+    // Legend
+    document.getElementById("leg-pos").textContent = a.sentiment.positive + "%";
+    document.getElementById("leg-neg").textContent = a.sentiment.negative + "%";
+    document.getElementById("leg-neu").textContent = a.sentiment.neutral  + "%";
+
+    // Donut center label
+    const dominant = a.sentiment.positive >= a.sentiment.negative ? "Positive" : "Negative";
+    document.getElementById("donut-main").textContent = dominant;
+
+    // Donut chart
+    if(donutInstance) donutInstance.destroy();
+    donutInstance = new Chart(document.getElementById("donutChart"), {
+      type: "doughnut",
+      data: {
+        labels: ["Positive","Negative","Neutral"],
+        datasets:[{
+          data: [a.sentiment.positive, a.sentiment.negative, a.sentiment.neutral],
+          backgroundColor: ["#22c55e","#ef4444","#f59e0b"],
+          borderColor: "transparent",
+          borderWidth: 0,
+          hoverOffset: 6
+        }]
+      },
+      options: {
+        cutout: "72%",
+        animation: { animateRotate: true, duration: 1200 },
+        plugins: { legend: { display: false }, tooltip: { enabled: true } },
+        responsive: true
+      }
+    });
+
+    // Bar chart
+    if(barInstance) barInstance.destroy();
+    const cLabels = a.complaints.map((_,i) => "C"+(i+1));
+    const fLabels = a.featureRequests.map((_,i) => "F"+(i+1));
+
+    barInstance = new Chart(document.getElementById("barChart"), {
+      type: "bar",
+      data: {
+        labels: [...cLabels, ...fLabels],
+        datasets: [
+          {
+            label: "Complaints",
+            data: [...a.complaints.map((_,i) => a.complaints.length - i), ...a.featureRequests.map(() => 0)],
+            backgroundColor: "rgba(239,68,68,0.7)",
+            borderRadius: 6,
+            borderSkipped: false
+          },
+          {
+            label: "Feature Requests",
+            data: [...a.complaints.map(() => 0), ...a.featureRequests.map((_,i) => a.featureRequests.length - i)],
+            backgroundColor: "rgba(34,197,94,0.7)",
+            borderRadius: 6,
+            borderSkipped: false
+          }
+        ]
+      },
+      options: {
+        animation: { duration: 1000 },
+        plugins: {
+          legend: {
+            labels: { color: "#64748b", font: { size: 12 } }
+          },
+          tooltip: {
+            callbacks: {
+              label: function(ctx) {
+                const idx = ctx.dataIndex;
+                if(ctx.datasetIndex === 0 && idx < a.complaints.length)
+                  return a.complaints[idx];
+                if(ctx.datasetIndex === 1 && idx >= a.complaints.length)
+                  return a.featureRequests[idx - a.complaints.length];
+                return null;
+              }
+            }
+          }
+        },
+        scales: {
+          x: { ticks: { color:"#3d4a60" }, grid: { color:"rgba(255,255,255,0.03)" } },
+          y: { ticks: { color:"#3d4a60" }, grid: { color:"rgba(255,255,255,0.05)" }, beginAtZero: true }
+        }
+      }
+    });
+
+    // Lists with stagger
+    const complaints = document.getElementById("complaints");
+    complaints.innerHTML = a.complaints.map((c,i) =>
+      `<li style="animation-delay:${i*0.08}s">${c}</li>`
+    ).join("");
+
+    const features = document.getElementById("featureRequests");
+    features.innerHTML = a.featureRequests.map((f,i) =>
+      `<li style="animation-delay:${i*0.08}s">${f}</li>`
+    ).join("");
+
+    document.getElementById("results").style.display = "block";
+  }
+
+  function showError(msg) {
+    const el = document.getElementById("error");
+    el.innerHTML = `
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span style="font-size:1.3rem">🔍</span>
+        <div>
+          <div style="font-weight:600;margin-bottom:4px;">Not enough data found</div>
+          <div style="color:#94a3b8;font-size:0.85rem;">
+            Try: 
+            <span onclick="tryBrand('Notion')" style="color:#818cf8;cursor:pointer;text-decoration:underline">Try</span>, 
+            <span onclick="tryBrand('Figma')" style="color:#818cf8;cursor:pointer;text-decoration:underline">Another</span>, 
+            <span onclick="tryBrand('Slack')" style="color:#818cf8;cursor:pointer;text-decoration:underline">New</span>, 
+            <span onclick="tryBrand('Zomato')" style="color:#818cf8;cursor:pointer;text-decoration:underline">Brand</span>
+          </div>
+        </div>
+      </div>`;
+    el.style.display = "block";
+  }
+
+  function tryBrand(name) {
+    document.getElementById("brandInput").value = name;
+    analyze();
+  }
+</script>
+</body>
+</html>
